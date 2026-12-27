@@ -14,7 +14,7 @@ drift of heavy favorites instead of betting on outcomes: a contract priced
 the >=0.99 contracts in this universe drifted +0.02..+0.08%/day with
 0.05-0.25% daily sd on Polymarket's own history.
 
-- Basket: every open contract priced 0.88-0.998 with tight spread and real
+- Basket: every open contract priced 0.985-0.998 (cheaper favorites destroy gamma=10 in simulation: median MPPM -2.0 at >=0.93 vs +0.18 at >=0.985) with tight spread and real
   volume, tier-weighted by price, capped at 6.5% of equity per contract and
   13% per correlated-event cluster (BTC, Cuba, Iran, French election, Fed,
   ceasefires, 2028, EPL). Contracts resolving within 36h are skipped
