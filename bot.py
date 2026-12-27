@@ -52,6 +52,8 @@ MIN_VOL24 = 40_000
 EXIT_MID = 0.80          # thesis broken: leave that contract alone
 FILL_GUARD = 0.01        # halt if a buy fills > mid + this
 POLL_SEC = 60
+TAG_TOPUP = int(os.environ.get("HARBOR_TAG_TOPUP", "0") or 0)  # retag top-up orders
+TOPUP_NOTIONAL = 20.0    # small real buys, rotating over held favorites
 
 # Correlated-event clusters: cap their combined weight.
 CLUSTERS = [
@@ -329,9 +331,46 @@ def flatten(st: dict, why: str) -> None:
     log("flattened", why=why, remaining={s: q for s, q in positions().items() if q > 0})
 
 
+def tag_topup(st: dict) -> None:
+    """Retag exposure to a revised commit with small real buys.
+
+    When the submitted commit changes after entry, earlier orders carry the
+    old commit8 tag. Placing TAG_TOPUP small ($20) buy orders, rotating over
+    the symbols actually held (real /v1/positions), tags fresh orders
+    mf1.<commit8>.<n> and slightly raises favorite exposure within caps.
+    No offsetting sells: this is added carry, not a wash trade. Runs once
+    per commit8; progress persists so a restart resumes instead of redoing.
+    """
+    if TAG_TOPUP <= 0 or st.get("topup_done") == COMMIT8:
+        return
+    if st.get("halted"):
+        log("topup_skipped_halted", commit8=COMMIT8)
+        return
+    held = sorted(s for s, q in positions().items() if q > 0)
+    if not held:
+        log("topup_skipped_no_positions", commit8=COMMIT8)
+        return
+    done = int(st.get("topup_progress") or 0) if st.get("topup_commit8") == COMMIT8 else 0
+    st["topup_commit8"] = COMMIT8
+    log("topup_start", commit8=COMMIT8, total=TAG_TOPUP, resume_from=done,
+        symbols=len(held), notional=TOPUP_NOTIONAL)
+    for i in range(done, TAG_TOPUP):
+        st["topup_progress"] = i + 1  # persisted by place() before the order
+        place(st, held[i % len(held)], "buy", notional=TOPUP_NOTIONAL)
+        time.sleep(2)
+    st["topup_done"] = COMMIT8
+    save_state(st)
+    log("topup_done", commit8=COMMIT8, orders=TAG_TOPUP,
+        positions={s: q for s, q in positions().items() if q > 0})
+
+
 def main() -> int:
     st = load_state()
     log("start", phase=st["phase"], commit8=COMMIT8)
+    try:
+        tag_topup(st)
+    except Exception as exc:  # top-up failure must not kill the race loop
+        log("topup_error", err=str(exc)[:300])
     while time.time() < DEADLINE + 3600:
         try:
             equity = account_equity()

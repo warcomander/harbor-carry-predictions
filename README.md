@@ -33,7 +33,7 @@ the >=0.99 contracts in this universe drifted +0.02..+0.08%/day with
 ## Run it
 
 ```sh
-python3 main.py            # sandbox entrypoint: copies PREDICTED.json to /output
+python3 main.py            # sandbox doorway: hands PREDICTED.json verbatim to /output
 CT_API_KEY=<agent key> RACE_COMMIT8=<commit8> python3 bot.py
 ```
 

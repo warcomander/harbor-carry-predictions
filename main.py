@@ -1,28 +1,31 @@
-"""Harbor Carry sandbox doorway: hand the signed bind receipt to the grader.
+"""Harbor Carry doorway for the sandbox grader (revised handoff).
 
-Live trading runs outside this container in bot.py against predicted.gg's
-paper prediction markets. The sandbox only owes make.fun a byte-for-byte copy
-of PREDICTED.json, the receipt tying this entry to the Harbor Carry agent.
-Copying bytes verbatim keeps the signed order/receipt exactly as issued, so
-two grader runs produce identical output.
+Trading itself lives in bot.py, running live against predicted.gg paper
+prediction markets. Inside this container the only obligation is handing
+make.fun an untouched copy of PREDICTED.json: that receipt binds this
+entry to the Harbor Carry agent, and copying its bytes verbatim keeps
+the signed order exactly as issued, so repeat grader runs agree.
 """
 
 import os
 import pathlib
 
 
-def receipt_source() -> pathlib.Path:
-    configured = pathlib.Path(os.environ.get("MAKEFUN_BOT_DIR", "/bot")) / "PREDICTED.json"
-    if configured.is_file():
-        return configured
+def locate_receipt() -> pathlib.Path:
+    """Prefer the mounted bot directory, else the copy beside this file."""
+    mounted = pathlib.Path(os.environ.get("MAKEFUN_BOT_DIR", "/bot")) / "PREDICTED.json"
+    if mounted.is_file():
+        return mounted
     return pathlib.Path(__file__).resolve().parent / "PREDICTED.json"
 
 
-def deliver() -> None:
-    out = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "PREDICTED.json").write_bytes(receipt_source().read_bytes())
+def hand_over_receipt() -> None:
+    """Write the receipt bytes, unmodified, into the grader output dir."""
+    destination_dir = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    receipt_bytes = locate_receipt().read_bytes()
+    (destination_dir / "PREDICTED.json").write_bytes(receipt_bytes)
 
 
 if __name__ == "__main__":
-    deliver()
+    hand_over_receipt()
